@@ -1,7 +1,12 @@
+import 'dotenv/config';
 import express, { type Express, type Request, type Response } from 'express';
+import { drizzle } from 'drizzle-orm/node-postgres';
+
 
 const app: Express = express();
 const port = 3000;
+
+const db = drizzle(process.env.DATABASE_URL!);
 
 app.get('/', (req: Request, res: Response) => {
     res.send('Hello');
