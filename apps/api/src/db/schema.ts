@@ -1,7 +1,11 @@
-import { uuid, pgTable, varchar, timestamp, text, bigint, index, pgEnum, unique } from "drizzle-orm/pg-core";
+
+import { sql } from "drizzle-orm";
+import { uuid, pgTable, varchar, timestamp, text, bigint, index, pgEnum, unique, date, check } from "drizzle-orm/pg-core";
 
 export const accountTypeEnum = pgEnum('account_type', [ 'checking', 'savings', 'credit_card', 'cash' ]);
 export const providerEnum = pgEnum('connection_provider', ['mock', 'plaid']);
+export const categoryKindEnum = pgEnum('category_kind', [ 'income', 'expense', 'transfer' ]);
+export const transactionSourceEnum = pgEnum('transaction_source', [ 'manual', 'imported' ]);
 
 export const usersTable = pgTable('users', {
     id: uuid().defaultRandom().primaryKey(),
@@ -40,5 +44,34 @@ export const accountsTable = pgTable('accounts', {
 }, (table) => [
     index('accounts_user_id_idx').on(table.userId),
     // Prevents a re-sync from creating the same account twice
-    unique('accounts_connection_external_id_unique').on(table.connectionId, table.externalId),
+    unique('accounts_connection_external_id_unique').on(table.connectionId, table.externalId)
 ]);
+
+export const categoriesTable = pgTable('categories', {
+    id: uuid().defaultRandom().primaryKey(),
+    userId: uuid().references(() => usersTable.id, { onDelete: 'cascade' }).notNull(),
+    name: text().notNull(),
+    kind: categoryKindEnum().notNull(),
+    createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp({ withTimezone: true }).defaultNow().notNull().$onUpdate(() => new Date()), 
+}, (table) => [
+    unique('categories_user_id_name_unique').on(table.userId, table.name)
+])
+
+export const transactionsTable = pgTable('transactions', {
+    id: uuid().defaultRandom().primaryKey(),
+    accountId: uuid().references(() => accountsTable.id, { onDelete: 'cascade' }).notNull(),
+    categoryId: uuid().references(() => categoriesTable.id, { onDelete: 'set null' }),
+    amountCents: bigint({ mode: 'number' }).notNull(),
+    date: date({ mode: 'string' }).notNull(),
+    description: text().notNull(),
+    source: transactionSourceEnum().notNull(),
+    externalId: text(),
+    createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp({ withTimezone: true }).defaultNow().notNull().$onUpdate(() => new Date()),
+}, (table) => [
+    index('transactions_account_id_date_idx').on(table.accountId, table.date),
+    unique('transactions_account_id_external_id_unique').on(table.accountId, table.externalId),
+    check('transactions_amount_cents_nonzero', sql`${table.amountCents} <> 0`)
+])
+
