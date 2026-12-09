@@ -57,7 +57,7 @@ export const categoriesTable = pgTable('categories', {
     updatedAt: timestamp({ withTimezone: true }).defaultNow().notNull().$onUpdate(() => new Date()), 
 }, (table) => [
     unique('categories_user_id_name_unique').on(table.userId, table.name)
-])
+]);
 
 export const transactionsTable = pgTable('transactions', {
     id: uuid().defaultRandom().primaryKey(),
@@ -74,7 +74,7 @@ export const transactionsTable = pgTable('transactions', {
     index('transactions_account_id_date_idx').on(table.accountId, table.date),
     unique('transactions_account_id_external_id_unique').on(table.accountId, table.externalId),
     check('transactions_amount_cents_nonzero', sql`${table.amountCents} <> 0`)
-])
+]);
 
 export const transfersTable = pgTable('transfers', {
     id: uuid().defaultRandom().primaryKey(),
@@ -84,5 +84,19 @@ export const transfersTable = pgTable('transfers', {
     createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
 }, (table) => [
     check('transfers_legs_not_equal', sql`${table.outflowTransactionId} <> ${table.inflowTransactionId}`)
-])
+]);
 
+export const budgetsTable = pgTable('budgets', {
+    id: uuid().defaultRandom().primaryKey(),
+    userId: uuid().references(() => usersTable.id, { onDelete: 'cascade' }).notNull(),
+    categoryId: uuid().references(() => categoriesTable.id, { onDelete: 'cascade' }).notNull(),
+    amountCents: bigint({ mode: 'number' }).notNull(),
+    effectiveFrom: date({ mode: 'string' }).notNull(),
+    createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp({ withTimezone: true }).defaultNow().notNull().$onUpdate(() => new Date()),
+}, (table) => [
+    unique('budgets_category_id_effective_from_unique').on(table.categoryId, table.effectiveFrom),
+    check('budgets_amount_cents_positive', sql`${table.amountCents} > 0`),
+    check('budgets_effective_from_first_of_month', sql`extract(day from ${table.effectiveFrom}) = 1`),
+    index('budgets_user_id_idx').on(table.userId),
+]);
