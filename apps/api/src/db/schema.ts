@@ -6,6 +6,7 @@ export const accountTypeEnum = pgEnum('account_type', [ 'checking', 'savings', '
 export const providerEnum = pgEnum('connection_provider', ['mock', 'plaid']);
 export const categoryKindEnum = pgEnum('category_kind', [ 'income', 'expense', 'transfer' ]);
 export const transactionSourceEnum = pgEnum('transaction_source', [ 'manual', 'imported' ]);
+export const transferMatchedByEnum = pgEnum('transfer_matched_by', [ 'auto', 'user' ]);
 
 export const usersTable = pgTable('users', {
     id: uuid().defaultRandom().primaryKey(),
@@ -73,5 +74,15 @@ export const transactionsTable = pgTable('transactions', {
     index('transactions_account_id_date_idx').on(table.accountId, table.date),
     unique('transactions_account_id_external_id_unique').on(table.accountId, table.externalId),
     check('transactions_amount_cents_nonzero', sql`${table.amountCents} <> 0`)
+])
+
+export const transfersTable = pgTable('transfers', {
+    id: uuid().defaultRandom().primaryKey(),
+    outflowTransactionId: uuid().references(() => transactionsTable.id, { onDelete: 'cascade' }).notNull().unique(),
+    inflowTransactionId: uuid().references(() => transactionsTable.id, { onDelete: 'cascade' }).notNull().unique(),
+    matchedBy: transferMatchedByEnum().notNull(),
+    createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+}, (table) => [
+    check('transfers_legs_not_equal', sql`${table.outflowTransactionId} <> ${table.inflowTransactionId}`)
 ])
 
