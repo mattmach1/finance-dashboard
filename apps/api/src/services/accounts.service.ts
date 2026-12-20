@@ -13,7 +13,7 @@ export async function listAccounts(userId: string) {
 
 export async function getAccount(userId: string, accountId: string) {
     const account = await db.query.accountsTable.findFirst({
-        where : and(eq(accountsTable.id, accountId), eq(accountsTable.userId, userId))
+        where: and(eq(accountsTable.id, accountId), eq(accountsTable.userId, userId))
     });
     if (!account) {
         throw new NotFoundError('Account not found');

@@ -4,6 +4,7 @@ import { sql } from 'drizzle-orm';
 import { handleError } from './middleware/error-handler.js';
 import { NotFoundError } from './lib/errors.js';
 import { accountsRouter } from './routes/accounts.routes.js';
+import { transactionsRouter } from './routes/transactions.routes.js';
 
 export const app: Express = express();
 app.use(express.json());
@@ -27,6 +28,7 @@ app.get('/api/health', async (_req: Request, res: Response) => {
 });
 
 app.use('/api/accounts', accountsRouter);
+app.use('/api/transactions', transactionsRouter)
 
 // Catch requests with no matching route
 app.use((_req, _res, next) => {
