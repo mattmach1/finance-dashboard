@@ -3,6 +3,7 @@ import { attachCurrentUser } from '../middleware/current-user.js';
 import { listAccounts } from '../services/accounts.service.js';
 import { getUserId } from '../lib/auth.js';
 import { getAccount } from '../services/accounts.service.js';
+import { idParamsSchema } from '../schemas/common.js';
 
 export const accountsRouter = express.Router();
 
@@ -16,8 +17,8 @@ accountsRouter.get('/', async (req, res) => {
 
 accountsRouter.get('/:id', async (req, res) => {
     const userId = getUserId(req);
-    const accountId = req.params.id;
+    const { id } = idParamsSchema.parse(req.params);
 
-    const account = await getAccount(userId, accountId);
+    const account = await getAccount(userId, id);
     res.json({ account });
 });
