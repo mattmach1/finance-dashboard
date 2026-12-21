@@ -6,3 +6,13 @@ export const listTransactionsQuerySchema = z.object({
 });
 
 export type ListTransactionsQuery = z.infer<typeof listTransactionsQuerySchema>;
+
+export const createTransactionSchema = z.object({
+    accountId: z.uuid(),
+    categoryId: z.uuid().optional(),
+    amountCents: z.int().refine((value) => value !== 0, 'Amount cannot be zero'),
+    date: z.iso.date(),
+    description: z.string().trim().nonempty(),
+});
+
+export type CreateTransactionInput = z.infer<typeof createTransactionSchema>;
