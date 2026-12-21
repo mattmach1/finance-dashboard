@@ -2,10 +2,9 @@ import { and, eq, gte, lt, desc } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { accountsTable, categoriesTable, transactionsTable } from "../db/schema.js";
 import { monthRange } from "../lib/dates.js";
-import type { ListTransactionsQuery, CreateTransactionInput } from "../schemas/transactions.js";
+import type { ListTransactionsQuery, CreateTransactionInput, UpdateTransactionInput } from "../schemas/transactions.js";
 import { getAccount } from "./accounts.service.js";
 import { AppError, NotFoundError } from "../lib/errors.js";
-import { id } from "zod/locales";
 
 export async function listTransactions(userId: string, filters: ListTransactionsQuery) {
     const { start, end } = monthRange(filters.month);
@@ -60,4 +59,45 @@ export async function createTransaction(userId: string, input: CreateTransaction
         .returning();
 
     return transaction;
+}
+
+export async function updateTransaction(userId: string, transactionId: string, input: UpdateTransactionInput) {
+    const [existing] = await db
+        .select({ id: transactionsTable.id, source: transactionsTable.source })
+        .from(transactionsTable)
+        .innerJoin(accountsTable, eq(transactionsTable.accountId, accountsTable.id))
+        .where(and(eq(transactionsTable.id, transactionId), eq(accountsTable.userId, userId)))
+        .limit(1);
+
+    if (!existing) {
+        throw new NotFoundError('Transaction not found');
+    }
+
+    if (existing.source === 'imported') {
+        const otherFields = Object.keys(input).filter((key) => key !== 'categoryId');
+        if (otherFields.length > 0) {
+            throw new AppError(400, 'Only the category can be changed on imported transactions');
+        }
+    }
+
+    if (input.categoryId) {
+        const [category] = await db
+            .select({ id: categoriesTable.id })
+            .from(categoriesTable)
+            .where(and(eq(categoriesTable.id, input.categoryId),
+                eq(categoriesTable.userId, userId)))
+            .limit(1);
+
+        if (!category) {
+            throw new NotFoundError('Category not found');
+        }
+    }
+
+    const [updated] = await db
+        .update(transactionsTable)
+        .set(input)
+        .where(eq(transactionsTable.id, transactionId))
+        .returning();
+
+    return updated;
 }
