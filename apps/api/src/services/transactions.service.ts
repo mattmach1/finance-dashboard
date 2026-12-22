@@ -5,9 +5,10 @@ import { monthRange } from "../lib/dates.js";
 import type { ListTransactionsQuery, CreateTransactionInput, UpdateTransactionInput } from "../schemas/transactions.js";
 import { getAccount } from "./accounts.service.js";
 import { AppError, NotFoundError } from "../lib/errors.js";
-import type { string } from "zod";
+import { assertCategoryBelongsToUser } from "./categories.service.js";
+import { assert } from "console";
 
-async function getOwnedTransaction (userId: string, transactionId: string) {
+async function getOwnedTransaction(userId: string, transactionId: string) {
     const [existing] = await db
         .select({ id: transactionsTable.id, source: transactionsTable.source })
         .from(transactionsTable)
@@ -53,16 +54,7 @@ export async function createTransaction(userId: string, input: CreateTransaction
         throw new AppError(400, 'Transactions can only be added to manual accounts');
     }
     if (input.categoryId) {
-        const [category] = await db
-            .select({ id: categoriesTable.id })
-            .from(categoriesTable)
-            .where(and(eq(categoriesTable.id, input.categoryId),
-                eq(categoriesTable.userId, userId)))
-            .limit(1);
-
-        if (!category) {
-            throw new NotFoundError('Category not found');
-        }
+        await assertCategoryBelongsToUser(userId, input.categoryId)
     }
     const [transaction] = await db
         .insert(transactionsTable)
@@ -77,7 +69,7 @@ export async function createTransaction(userId: string, input: CreateTransaction
 }
 
 export async function updateTransaction(userId: string, transactionId: string, input: UpdateTransactionInput) {
-    const existing = await getOwnedTransaction (userId, transactionId);
+    const existing = await getOwnedTransaction(userId, transactionId);
 
     if (existing.source === 'imported') {
         const otherFields = Object.keys(input).filter((key) => key !== 'categoryId');
@@ -87,16 +79,7 @@ export async function updateTransaction(userId: string, transactionId: string, i
     }
 
     if (input.categoryId) {
-        const [category] = await db
-            .select({ id: categoriesTable.id })
-            .from(categoriesTable)
-            .where(and(eq(categoriesTable.id, input.categoryId),
-                eq(categoriesTable.userId, userId)))
-            .limit(1);
-
-        if (!category) {
-            throw new NotFoundError('Category not found');
-        }
+        await assertCategoryBelongsToUser(userId, input.categoryId)
     }
 
     const [updated] = await db
@@ -109,7 +92,7 @@ export async function updateTransaction(userId: string, transactionId: string, i
 }
 
 export async function deleteTransaction(userId: string, transactionId: string) {
-    const existing = await getOwnedTransaction (userId, transactionId);
+    const existing = await getOwnedTransaction(userId, transactionId);
 
     if (existing.source === 'imported') {
         throw new AppError(400, 'Only manual transactions can be deleted');

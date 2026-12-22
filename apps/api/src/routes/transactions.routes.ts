@@ -38,4 +38,4 @@ transactionsRouter.delete('/:id', async (req, res) => {
 
     await deleteTransaction(userId, id);
     res.status(204).end();
-})
+});
