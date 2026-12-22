@@ -13,3 +13,9 @@ export class NotFoundError extends AppError {
         super(404, message);
     }
 }
+
+export class ConflictError extends AppError {
+    constructor(message: string = 'Resource already exists') {
+        super(409, message);
+    }
+}

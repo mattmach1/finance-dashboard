@@ -6,7 +6,6 @@ import type { ListTransactionsQuery, CreateTransactionInput, UpdateTransactionIn
 import { getAccount } from "./accounts.service.js";
 import { AppError, NotFoundError } from "../lib/errors.js";
 import { assertCategoryBelongsToUser } from "./categories.service.js";
-import { assert } from "console";
 
 async function getOwnedTransaction(userId: string, transactionId: string) {
     const [existing] = await db
