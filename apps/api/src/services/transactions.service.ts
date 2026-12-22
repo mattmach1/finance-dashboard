@@ -5,6 +5,21 @@ import { monthRange } from "../lib/dates.js";
 import type { ListTransactionsQuery, CreateTransactionInput, UpdateTransactionInput } from "../schemas/transactions.js";
 import { getAccount } from "./accounts.service.js";
 import { AppError, NotFoundError } from "../lib/errors.js";
+import type { string } from "zod";
+
+async function getOwnedTransaction (userId: string, transactionId: string) {
+    const [existing] = await db
+        .select({ id: transactionsTable.id, source: transactionsTable.source })
+        .from(transactionsTable)
+        .innerJoin(accountsTable, eq(transactionsTable.accountId, accountsTable.id))
+        .where(and(eq(transactionsTable.id, transactionId), eq(accountsTable.userId, userId)))
+        .limit(1);
+
+    if (!existing) {
+        throw new NotFoundError('Transaction not found');
+    }
+    return existing;
+}
 
 export async function listTransactions(userId: string, filters: ListTransactionsQuery) {
     const { start, end } = monthRange(filters.month);
@@ -62,16 +77,7 @@ export async function createTransaction(userId: string, input: CreateTransaction
 }
 
 export async function updateTransaction(userId: string, transactionId: string, input: UpdateTransactionInput) {
-    const [existing] = await db
-        .select({ id: transactionsTable.id, source: transactionsTable.source })
-        .from(transactionsTable)
-        .innerJoin(accountsTable, eq(transactionsTable.accountId, accountsTable.id))
-        .where(and(eq(transactionsTable.id, transactionId), eq(accountsTable.userId, userId)))
-        .limit(1);
-
-    if (!existing) {
-        throw new NotFoundError('Transaction not found');
-    }
+    const existing = await getOwnedTransaction (userId, transactionId);
 
     if (existing.source === 'imported') {
         const otherFields = Object.keys(input).filter((key) => key !== 'categoryId');
@@ -100,4 +106,14 @@ export async function updateTransaction(userId: string, transactionId: string, i
         .returning();
 
     return updated;
+}
+
+export async function deleteTransaction(userId: string, transactionId: string) {
+    const existing = await getOwnedTransaction (userId, transactionId);
+
+    if (existing.source === 'imported') {
+        throw new AppError(400, 'Only manual transactions can be deleted');
+    }
+
+    await db.delete(transactionsTable).where(eq(transactionsTable.id, transactionId));
 }

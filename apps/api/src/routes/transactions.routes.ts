@@ -1,7 +1,7 @@
 import express from 'express';
 import { attachCurrentUser } from '../middleware/current-user.js';
 import { getUserId } from '../lib/auth.js';
-import { createTransaction, listTransactions, updateTransaction } from '../services/transactions.service.js';
+import { createTransaction, listTransactions, updateTransaction, deleteTransaction } from '../services/transactions.service.js';
 import { listTransactionsQuerySchema, createTransactionSchema, updateTransactionSchema } from '../schemas/transactions.js';
 import { idParamsSchema } from '../schemas/common.js';
 
@@ -30,4 +30,12 @@ transactionsRouter.patch('/:id', async (req, res) => {
 
     const transaction = await updateTransaction(userId, id, input);
     res.json({ transaction });
+});
+
+transactionsRouter.delete('/:id', async (req, res) => {
+    const userId = getUserId(req);
+    const { id } = idParamsSchema.parse(req.params);
+
+    await deleteTransaction(userId, id);
+    res.status(204).end();
 })
